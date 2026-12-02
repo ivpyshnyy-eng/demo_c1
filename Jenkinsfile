@@ -5,7 +5,7 @@ pipeline {
         DOCKERHUB_USER     = 'ivvpd'
         IMAGE_NAME       = 'demo_c1'
         TELEGRAM_BOT_TOKEN = credentials('TELEGRAM_TOKEN')
-        TELEGRAM_CHAT_ID   = credentials('9199266311')
+        TELEGRAM_CHAT_ID   = credentials('CHAT_ID')
     }
 
     stages {
