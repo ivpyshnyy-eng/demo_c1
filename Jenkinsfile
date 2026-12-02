@@ -52,10 +52,10 @@ pipeline {
                     : "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
 
                 sh """
-                    curl -s -X POST "https://api.telegram.org/bot${TELEGRAM_BOT_TOKEN}/sendMessage" \
-                        --data-urlencode "chat_id=${TELEGRAM_CHAT_ID}" \
-                        --data-urlencode "text=${statusText}" > /dev/null
-                """
+    curl -s -X POST "https://api.telegram.org/bot\${TELEGRAM_BOT_TOKEN}/sendMessage" \\
+        -d chat_id="\${TELEGRAM_CHAT_ID}" \\
+        -d text="${message}"
+"""
             }
         }
         cleanup {
