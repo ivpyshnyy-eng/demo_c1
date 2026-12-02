@@ -4,7 +4,7 @@ pipeline {
     environment {
         DOCKERHUB_USER     = 'ivvpd'
         IMAGE_NAME       = 'demo_c1'
-        TELEGRAM_BOT_TOKEN = credentials('AAH79x1F64NHX9N_NyAZRYD6QOYE2vQ_WlY')
+        TELEGRAM_BOT_TOKEN = credentials('9199266311:AAH79x1F64NHX9N_NyAZRYD6QOYE2vQ_WlY')
         TELEGRAM_CHAT_ID   = credentials('9199266311')
     }
 
