@@ -2,44 +2,41 @@ pipeline {
     agent any
 
     environment {
-        DOCKERHUB_USER     = 'ivvpd'
-        IMAGE_NAME       = 'demo_c1'
+        IMAGE_NAME         = 'demo_ci_site'
+        IMAGE_TAG          = "${env.BUILD_NUMBER}"
+        DOCKERHUB_CREDS    = credentials('DOCKERHUB_CREDENTIALS')
         TELEGRAM_BOT_TOKEN = credentials('TELEGRAM_TOKEN')
         TELEGRAM_CHAT_ID   = credentials('CHAT_ID')
     }
 
     stages {
-        stage('Checkout') {
-            steps {
-                checkout scm
-            }
-        }
-
         stage('Build Docker Image') {
             steps {
-                script {
-                    def tagLatest = "${DOCKERHUB_USER}/${IMAGE_NAME}:latest"
-                    def tagBuild  = "${DOCKERHUB_USER}/${IMAGE_NAME}:${env.BUILD_NUMBER}"
-
-                    docker.build(tagLatest, '.')
-                    sh "docker tag ${tagLatest} ${tagBuild}"
-                }
+                sh """
+                    docker build --no-cache -t \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG} .
+                    docker tag \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG} \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest
+                """
             }
         }
 
         stage('Push to Docker Hub') {
             steps {
-                withCredentials([usernamePassword(
-                    credentialsId: 'dockerhub-creds',
-                    usernameVariable: 'DH_USER',
-                    passwordVariable: 'DH_PASS'
-                )]) {
-                    sh """
-                        echo "\$DH_PASS" | docker login -u "\$DH_USER" --password-stdin
-                        docker push "\$DH_USER/${IMAGE_NAME}:latest"
-                        docker push "\$DH_USER/${IMAGE_NAME}:${env.BUILD_NUMBER}"
-                    """
-                }
+                sh """
+                    echo "\$DOCKERHUB_CREDS_PSW" | docker login -u "\$DOCKERHUB_CREDS_USR" --password-stdin
+                    docker push \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}
+                    docker push \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:latest
+                    docker logout
+                """
+            }
+        }
+
+        stage('Deploy Website') {
+            steps {
+                sh """
+                    docker stop demo_ci_container || true
+                    docker rm demo_ci_container || true
+                    docker run -d --name demo_ci_container --restart=always -p 8088:80 \${DOCKERHUB_CREDS_USR}/${IMAGE_NAME}:${IMAGE_TAG}
+                """
             }
         }
     }
@@ -47,19 +44,16 @@ pipeline {
     post {
         always {
             script {
-                def statusText = currentBuild.result == 'SUCCESS' || currentBuild.result == null
-                    ? "✅ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
-                    : "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
+                def message = currentBuild.currentResult == 'SUCCESS' ?
+                    "✅ Build completed: ${env.JOB_NAME} #${env.BUILD_NUMBER}" :
+                    "❌ Build failed: ${env.JOB_NAME} #${env.BUILD_NUMBER}"
 
-sh """
-    curl -s -X POST "https://api.telegram.org/bot\${TELEGRAM_BOT_TOKEN}/sendMessage" \\
-        -d chat_id="\${TELEGRAM_CHAT_ID}" \\
-        -d text="${message}"
-"""
+                sh """
+                    curl -s -X POST "https://api.telegram.org/bot\${TELEGRAM_BOT_TOKEN}/sendMessage" \\
+                        -d chat_id="\${TELEGRAM_CHAT_ID}" \\
+                        -d text="${message}"
+                """
             }
-        }
-        cleanup {
-            sh 'docker logout || true'
         }
     }
 }
